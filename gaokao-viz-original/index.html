@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gaokao Atlas · 首页</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/home.css" />
+  <link rel="preload" href="assets/intro-clip.mp4" as="fetch" crossorigin />
+</head>
+<body class="home-page intro-active intro-video">
+
+  <div class="intro-video-wrap" id="introVideoWrap" aria-hidden="true">
+    <video id="introVideo" class="intro-video" playsinline muted autoplay preload="auto" src="assets/intro-clip.mp4"></video>
+    <p class="intro-skip-hint">点击任意处跳过</p>
+  </div>
+
+  <div class="home-bg-cover" aria-hidden="true">
+    <div class="home-bg-cover-inner"></div>
+  </div>
+  <div class="home-bg-motion" id="bgMotion" aria-hidden="true">
+    <div class="bg-wind-streaks"></div>
+    <div class="bg-particles" id="bgParticles"></div>
+  </div>
+  <div class="home-bg-map" id="bgMap" aria-hidden="true"></div>
+  <div class="home-bg-blur" aria-hidden="true"></div>
+  <div class="home-bg-tint" aria-hidden="true"></div>
+
+  <img class="paper-plane" src="assets/paper-plane.png" alt="" aria-hidden="true" />
+
+  <main class="home-shell">
+    <header class="home-title-block">
+      <h1 class="home-title">Gaokao Atlas</h1>
+      <p class="home-subtitle">中国新高考时空数据可视化</p>
+    </header>
+
+    <nav class="home-nav" aria-label="功能导航">
+      <a class="nav-node" href="map.html" data-nav="map.html" style="--i:0">
+        <span class="nav-ring"></span>
+        <span class="nav-icon">01</span>
+        <span class="nav-label">各省各年份<br>高考人数分布</span>
+      </a>
+      <a class="nav-node" href="trends.html" data-nav="trends.html" style="--i:1">
+        <span class="nav-ring"></span>
+        <span class="nav-icon">02</span>
+        <span class="nav-label">AI 分析<br>高考趋势变化</span>
+      </a>
+      <a class="nav-node" href="policy.html" data-nav="policy.html" style="--i:2">
+        <span class="nav-ring"></span>
+        <span class="nav-icon">03</span>
+        <span class="nav-label">国家教育改革<br>政策及其影响</span>
+      </a>
+    </nav>
+
+    <footer class="home-footer">ECNU DataVis 2026</footer>
+  </main>
+
+  <script src="lib/echarts.min.js"></script>
+  <script src="lib/echarts-gl.min.js"></script>
+  <script type="module" src="js/home.js"></script>
+</body>
+</html>

@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gaokao Atlas · 高考人数分布</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <script src="lib/echarts.min.js"></script>
+  <script src="lib/echarts-gl.min.js"></script>
+</head>
+<body class="page-enter" data-view="map">
+  <div class="loading" id="loading">
+    <div class="loader-ring"></div>
+    <p class="loading-text">正在构建时空图谱…</p>
+  </div>
+
+  <div id="app" class="hidden">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">GA</div>
+        <div>
+          <h1 id="pageTitle">各省高考人数分布</h1>
+          <p>Gaokao Atlas · ECNU DataVis 2026</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <a class="pill ghost nav-home" href="index.html" data-nav="index.html">← 首页</a>
+        <span class="mode-badge" id="modeBadge">3D</span>
+        <button class="pill" id="btnToggle3D" type="button">切换 2D/3D</button>
+        <button class="pill" id="btnPlay" type="button">▶ 播放</button>
+      </div>
+    </header>
+
+    <div class="toolbar">
+      <div class="tool-chip">
+        <span>高度</span>
+        <select id="heightMetric">
+          <option value="examCount">高考报名人数</option>
+          <option value="undergraduateAdmitted">本科录取人数</option>
+          <option value="universityAdmitted">总录取人数</option>
+          <option value="agePopulation">同年龄段人口</option>
+        </select>
+      </div>
+      <div class="tool-chip">
+        <span>对比比率</span>
+        <select id="rateMetric">
+          <option value="undergraduateRate">本科录取率</option>
+          <option value="totalAdmissionRate">总录取率</option>
+          <option value="participationRate">高考参与率</option>
+          <option value="ageUndergraduateRate">适龄本科升学率</option>
+          <option value="difficultyIndex">综合难度指数</option>
+        </select>
+      </div>
+      <div class="tool-chip">
+        <span>区域</span>
+        <select id="regionFilter">
+          <option value="all">全部</option>
+          <option value="东部">东部</option>
+          <option value="中部">中部</option>
+          <option value="西部">西部</option>
+          <option value="东北">东北</option>
+        </select>
+      </div>
+      <button class="pill toggle" id="btnRank" type="button">Top/Bottom 5</button>
+      <button class="pill toggle" id="btnTier" type="button">梯队着色</button>
+      <button class="pill toggle" id="btnCompare" type="button">对比模式</button>
+    </div>
+
+    <main class="workspace">
+      <section class="stage">
+        <div id="mainMap"></div>
+        <div class="stage-float">
+          <div class="kpi-card" id="nationalCard">
+            <div class="kpi-label">全国 · <span id="yearDisplay">2014</span></div>
+            <div class="kpi-value" id="nationalExam">—</div>
+            <div class="kpi-sub" id="nationalSub">—</div>
+          </div>
+        </div>
+        <div class="legend-card">
+          <div class="legend-title">着色 · <span id="colorMetricLabel">高考报名人数</span></div>
+          <div class="legend-bar"></div>
+          <div class="legend-hint">颜色与 3D 高度均绑定高度指标 · 仅历史实际数据</div>
+        </div>
+        <div class="rank-banner" id="rankInfo" hidden></div>
+      </section>
+
+      <aside class="insight-panel">
+        <nav class="insight-tabs">
+          <button class="tab active" data-tab="detail" type="button">概览</button>
+          <button class="tab" data-tab="rank" type="button">排名</button>
+          <button class="tab" data-tab="radar" type="button">雷达</button>
+        </nav>
+        <div class="insight-body">
+          <section id="panelDetail" class="panel-pane">
+            <div id="provinceDetail" class="detail-card">
+              <h3>探索开始</h3>
+              <p>点击地图上的省份（含台湾），查看指标详情。对比模式：Ctrl+单击添加/移除省份（不限数量），对比比率指标。</p>
+            </div>
+            <div id="comparePanel" class="compare-box" hidden>
+              <h4>省际对比</h4>
+              <div id="compareList" class="chip-row"></div>
+              <div class="chart-slot md" id="compareChart"></div>
+            </div>
+          </section>
+          <section id="panelTrend" class="panel-pane" hidden>
+            <div id="aiInsight" class="insight-card" hidden></div>
+            <div class="chart-slot lg" id="trendChart"></div>
+            <div class="chart-slot sm" id="yoyChart"></div>
+          </section>
+          <section id="panelRank" class="panel-pane" hidden>
+            <div class="chart-slot lg" id="rankChart"></div>
+          </section>
+          <section id="panelRadar" class="panel-pane" hidden>
+            <div class="chart-slot lg" id="radarChart"></div>
+          </section>
+          <section id="panelHist" class="panel-pane" hidden>
+            <div class="chart-slot lg" id="histChart"></div>
+            <div class="chart-slot sm" id="boxChart"></div>
+          </section>
+          <section id="panelChain" class="panel-pane" hidden>
+            <div id="policyInsight" class="insight-card" hidden></div>
+            <p class="pane-desc">出生人口 → 适龄人口 → 高考报名 → 本科录取</p>
+            <div class="chart-slot lg" id="chainChart"></div>
+          </section>
+        </div>
+      </aside>
+    </main>
+
+    <footer class="timeline-bar">
+      <input type="range" id="yearSlider" min="2014" max="2030" value="2014" step="1" />
+      <div class="event-row" id="eventMarkers"></div>
+    </footer>
+  </div>
+
+  <script type="module">
+    import { bindPageLinks } from './js/page.js';
+    bindPageLinks();
+  </script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
