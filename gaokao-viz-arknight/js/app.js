@@ -103,7 +103,7 @@ const TIP = {
   backgroundColor: 'rgba(245, 230, 200, 0.96)',
   borderColor: 'rgba(74, 53, 32, 0.4)',
   borderWidth: 2,
-  textStyle: { color: '#3A2A1A', fontSize: 12, fontFamily: 'DM Sans, Noto Sans SC, sans-serif' },
+  textStyle: { color: '#3A2A1A', fontSize: 12, fontFamily: 'DM Sans, Noto Serif SC, sans-serif' },
   padding: [10, 14],
   extraCssText: 'box-shadow: inset 0 2px 0 rgba(255,255,255,0.25), inset 0 -3px 0 rgba(0,0,0,0.15), 0 4px 12px rgba(74,53,32,0.2); border-radius: 6px;',
 };
@@ -135,6 +135,7 @@ const ACHIEVEMENTS = [
   { id: 'policy-expert',   icon: '📜', title: '政策通',       desc: '访问政策页面' },
   { id: 'all-pages',       icon: '🏆', title: '全域探索',     desc: '访问所有3个子页面' },
   { id: 'hardest-province',icon: '🔥', title: '知难而进',     desc: '发现综合难度最大的省份' },
+  { id: 'explore-all',     icon: '🌟', title: '九州尽览',     desc: '探索全部省份' },
   { id: 'credits-viewer',  icon: '🎬', title: '幕后英雄',     desc: '查看创作团队信息' },
   { id: 'half-done',       icon: '⭐', title: '半程勇者',     desc: '完成一半的成就' },
   { id: 'all-done',        icon: '👑', title: '传说缔造者',   desc: '完成所有成就' },
@@ -245,6 +246,7 @@ function resetAchievements() {
   _visitedPages.clear();
   _seenQuoteThemes.clear();
   _exploredProvinces.clear();
+  _goldBurstTriggered = false;
   localStorage.removeItem('gaokao-achievements');
   localStorage.removeItem('gaokao-vis-provinces');
   localStorage.removeItem('gaokao-vis-metrics');
@@ -254,6 +256,7 @@ function resetAchievements() {
   localStorage.removeItem('gaokao-explored');
   renderAchievementPanel();
   updateExploreCounter();
+  updateExploredBtnMarks();
   showAchievementToast('🔄', '成就已重置', '所有成就和进度已清除');
 }
 
@@ -398,11 +401,20 @@ function refreshPanelQuote() {
 }
 
 /* ========== 迷雾探索系统 ========== */
+let _goldBurstTriggered = false;
+
 function exploreProvince(name) {
   if (!name || !provinceMap.has(name)) return;
   _exploredProvinces.add(name);
   localStorage.setItem('gaokao-explored', JSON.stringify([..._exploredProvinces]));
   updateExploreCounter();
+  updateExploredBtnMarks();
+  // 探索全图成就 + 金色粒子爆发
+  if (DATA && _exploredProvinces.size >= DATA.provinces.length && !_goldBurstTriggered) {
+    _goldBurstTriggered = true;
+    triggerGoldBurst();
+    unlockAchievement('explore-all');
+  }
 }
 
 function updateExploreCounter() {
@@ -415,6 +427,18 @@ function updateExploreCounter() {
     <div class="ec-label">⚑ 已探索</div>
     <div class="ec-count">${explored} / ${total} 省</div>
     <div class="ec-bar"><div class="ec-fill" style="width:${pct}%"></div></div>`;
+}
+
+/** 更新快捷省份按钮的已探索标记 */
+function updateExploredBtnMarks() {
+  document.querySelectorAll('.qp-btn').forEach(btn => {
+    const name = btn.dataset.province;
+    if (name && _exploredProvinces.has(name)) {
+      btn.classList.add('qp-explored');
+    } else {
+      btn.classList.remove('qp-explored');
+    }
+  });
 }
 
 /* ========== 菜单系统 ========== */
@@ -724,50 +748,93 @@ async function loadGeoJson() {
 }
 
 /* ========== 全局 Canvas 粒子系统 ========== */
+let _particleCtx = null;
+let _particles = [];
+let _particleCanvas = null;
+
 function initParticleCanvas() {
-  const canvas = document.createElement('canvas');
-  canvas.id = 'particleCanvas';
-  document.body.appendChild(canvas);
-  const ctx = canvas.getContext('2d');
-  const particles = [];
+  _particleCanvas = document.createElement('canvas');
+  _particleCanvas.id = 'particleCanvas';
+  document.body.appendChild(_particleCanvas);
+  _particleCtx = _particleCanvas.getContext('2d');
   const COUNT = 25;
 
   function resize() {
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
+    _particleCanvas.width = window.innerWidth;
+    _particleCanvas.height = window.innerHeight;
   }
   resize();
   window.addEventListener('resize', resize);
 
   for (let i = 0; i < COUNT; i++) {
-    particles.push({
-      x: Math.random() * canvas.width,
-      y: Math.random() * canvas.height,
-      r: 1 + Math.random() * 2,
-      dx: (Math.random() - 0.5) * 0.3,
-      dy: -0.2 - Math.random() * 0.5,
-      alpha: 0.15 + Math.random() * 0.35,
-      hue: 25 + Math.random() * 30,
-    });
+    _particles.push(createAmbientParticle());
   }
 
   function draw() {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    for (const p of particles) {
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      ctx.fillStyle = `hsla(${p.hue}, 60%, 65%, ${p.alpha})`;
-      ctx.fill();
+    _particleCtx.clearRect(0, 0, _particleCanvas.width, _particleCanvas.height);
+    for (let i = _particles.length - 1; i >= 0; i--) {
+      const p = _particles[i];
+      _particleCtx.beginPath();
+      _particleCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      _particleCtx.fillStyle = `hsla(${p.hue}, ${p.sat || 60}%, ${p.light || 65}%, ${p.alpha})`;
+      _particleCtx.fill();
       p.x += p.dx;
       p.y += p.dy;
       p.alpha += (Math.random() - 0.5) * 0.02;
-      p.alpha = Math.max(0.05, Math.min(0.5, p.alpha));
-      if (p.y < -10) { p.y = canvas.height + 10; p.x = Math.random() * canvas.width; }
-      if (p.x < -10 || p.x > canvas.width + 10) p.x = Math.random() * canvas.width;
+      p.alpha = Math.max(p.minAlpha || 0.05, Math.min(p.maxAlpha || 0.5, p.alpha));
+      // 衰减爆发粒子
+      if (p.burst) {
+        p.dx *= 0.98;
+        p.dy *= 0.98;
+        p.alpha -= 0.003;
+        if (p.alpha <= 0.01) { _particles.splice(i, 1); continue; }
+      }
+      if (p.y < -10) { p.y = _particleCanvas.height + 10; p.x = Math.random() * _particleCanvas.width; }
+      if (p.x < -10 || p.x > _particleCanvas.width + 10) p.x = Math.random() * _particleCanvas.width;
     }
     requestAnimationFrame(draw);
   }
   draw();
+}
+
+function createAmbientParticle() {
+  return {
+    x: Math.random() * (_particleCanvas?.width || 800),
+    y: Math.random() * (_particleCanvas?.height || 600),
+    r: 1 + Math.random() * 2,
+    dx: (Math.random() - 0.5) * 0.3,
+    dy: -0.2 - Math.random() * 0.5,
+    alpha: 0.15 + Math.random() * 0.35,
+    hue: 25 + Math.random() * 30,
+  };
+}
+
+/** 金色粒子爆发 (探索全图时触发) */
+function triggerGoldBurst() {
+  if (!_particleCanvas || !_particleCtx) return;
+  const cx = _particleCanvas.width / 2;
+  const cy = _particleCanvas.height / 2;
+  const BURST_COUNT = 80;
+  for (let i = 0; i < BURST_COUNT; i++) {
+    const angle = (Math.PI * 2 / BURST_COUNT) * i + (Math.random() - 0.5) * 0.5;
+    const speed = 2 + Math.random() * 5;
+    _particles.push({
+      x: cx, y: cy,
+      r: 1.5 + Math.random() * 3,
+      dx: Math.cos(angle) * speed,
+      dy: Math.sin(angle) * speed,
+      alpha: 0.8 + Math.random() * 0.2,
+      hue: 40 + Math.random() * 15,
+      sat: 85, light: 65,
+      minAlpha: 0, maxAlpha: 1,
+      burst: true,
+    });
+  }
+  // 屏幕闪光效果
+  const flash = document.createElement('div');
+  flash.className = 'gold-flash';
+  document.body.appendChild(flash);
+  setTimeout(() => flash.remove(), 1200);
 }
 
 async function init() {
@@ -1070,7 +1137,7 @@ function initEvents() {
     const bar = e.target.closest('.timeline-bar');
     if (bar) {
       bar.classList.add('scrubbing');
-      bar.style.setProperty('--gear-angle', (currentYear * 30) + 'deg');
+      bar.style.setProperty('--gear-angle', ((currentYear - 2014) * 30) + 'deg');
       clearTimeout(bar._scrubTimer);
       bar._scrubTimer = setTimeout(() => bar.classList.remove('scrubbing'), 300);
     }
@@ -1526,6 +1593,7 @@ function refreshAll() {
   updateProvinceDetail();
   renderSideCharts();
   updateExploreCounter();
+  updateExploredBtnMarks();
   updateAmbience();
 }
 
@@ -1560,9 +1628,9 @@ const PROVINCE_LORE = {
   陕西: { icon: '🏺', tag: '教育强省', lore: '古都长安，高校众多，教育底蕴深厚。', quote: '长安一片月，万户捣衣声。' },
   甘肃: { icon: '🏜️', tag: '西部地区', lore: '丝路重镇，教育资源相对有限，学子奋发向上。', quote: '大漠孤烟，书声不缀。' },
   青海: { icon: '🏔️', tag: '西部地区', lore: '高原省份，考生规模小，教育援建持续推进。', quote: '高原之上，仰望星空。' },
-  宁夏: { icon: '🌾', tag: '西部地区', lore: '寒上江南，考生规模小而教育投入持续增长。', quote: '宁寂之地，宁静致远。' },
+  宁夏: { icon: '🌾', tag: '西部地区', lore: '塞上江南，考生规模小而教育投入持续增长。', quote: '宁寂之地，宁静致远。' },
   新疆: { icon: '🕌', tag: '边疆教育', lore: '最大省份，多民族教育并行，内高班政策惠泽学子。', quote: '天山南北，书声共鸣。' },
-  台湾: { icon: '🏝️', tag: '待统一', lore: '宝岛合湾，教育体系自成一体。', quote: '一水之隔，文脉相通。' },
+  台湾: { icon: '🏝️', tag: '待统一', lore: '宝岛台湾，教育体系自成一体。', quote: '一水之隔，文脉相通。' },
   香港: { icon: '🌃', tag: '特别行政区', lore: '一国两制，教育体系与内地不同。', quote: '东方之珠，中西融汇。' },
   澳门: { icon: '🎰', tag: '特别行政区', lore: '特区教育体系独特，考生规模极小。', quote: '濠江之畔，小而精。' },
 };
@@ -1587,7 +1655,7 @@ function updateProvinceDetail(geoName) {
   const lore = PROVINCE_LORE[selectedProvince];
   // 卷轴档案头部
   const scrollHeader = lore ? `
-    <div class="province-scroll">
+    <div class="province-scroll province-scroll-unfurl">
       <div class="ps-icon">${lore.icon}</div>
       <div class="ps-info">
         <div class="ps-name-row">
