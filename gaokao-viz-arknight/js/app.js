@@ -4,7 +4,7 @@
  */
 
 import {
-  playClickSfx, playKRMap, playAchieve,
+  playClickSfx, playDiscoverSfx, playKRMap, playAchieve,
   playCreditsMusic, stopCreditsMusic, playMapBGM, initAudio, setTheme,
 } from './audio-manager.js';
 
@@ -150,6 +150,7 @@ let _visitedYears = new Set(JSON.parse(localStorage.getItem('gaokao-vis-years') 
 let _visitedPages = new Set(JSON.parse(localStorage.getItem('gaokao-vis-pages') || '[]'));
 let _seenQuoteThemes = new Set(JSON.parse(localStorage.getItem('gaokao-quote-themes') || '[]'));
 let _entranceComplete = false; // 标记主界面是否已完全进入
+let _exploredProvinces = new Set(JSON.parse(localStorage.getItem('gaokao-explored') || '[]'));
 
 function saveAchievements() {
   localStorage.setItem('gaokao-achievements', JSON.stringify([...achievedSet]));
@@ -243,13 +244,16 @@ function resetAchievements() {
   _visitedYears.clear();
   _visitedPages.clear();
   _seenQuoteThemes.clear();
+  _exploredProvinces.clear();
   localStorage.removeItem('gaokao-achievements');
   localStorage.removeItem('gaokao-vis-provinces');
   localStorage.removeItem('gaokao-vis-metrics');
   localStorage.removeItem('gaokao-vis-years');
   localStorage.removeItem('gaokao-vis-pages');
   localStorage.removeItem('gaokao-quote-themes');
+  localStorage.removeItem('gaokao-explored');
   renderAchievementPanel();
+  updateExploreCounter();
   showAchievementToast('🔄', '成就已重置', '所有成就和进度已清除');
 }
 
@@ -391,6 +395,26 @@ function refreshPanelQuote() {
   el.classList.remove('pq-fade');
   void el.offsetWidth;
   el.classList.add('pq-fade');
+}
+
+/* ========== 迷雾探索系统 ========== */
+function exploreProvince(name) {
+  if (!name || !provinceMap.has(name)) return;
+  _exploredProvinces.add(name);
+  localStorage.setItem('gaokao-explored', JSON.stringify([..._exploredProvinces]));
+  updateExploreCounter();
+}
+
+function updateExploreCounter() {
+  const el = document.getElementById('exploreCounter');
+  if (!el) return;
+  const total = DATA ? DATA.provinces.length : 31;
+  const explored = _exploredProvinces.size;
+  const pct = Math.round((explored / total) * 100);
+  el.innerHTML = `
+    <div class="ec-label">⚑ 已探索</div>
+    <div class="ec-count">${explored} / ${total} 省</div>
+    <div class="ec-bar"><div class="ec-fill" style="width:${pct}%"></div></div>`;
 }
 
 /* ========== 菜单系统 ========== */
@@ -699,6 +723,53 @@ async function loadGeoJson() {
   return data;
 }
 
+/* ========== 全局 Canvas 粒子系统 ========== */
+function initParticleCanvas() {
+  const canvas = document.createElement('canvas');
+  canvas.id = 'particleCanvas';
+  document.body.appendChild(canvas);
+  const ctx = canvas.getContext('2d');
+  const particles = [];
+  const COUNT = 25;
+
+  function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  for (let i = 0; i < COUNT; i++) {
+    particles.push({
+      x: Math.random() * canvas.width,
+      y: Math.random() * canvas.height,
+      r: 1 + Math.random() * 2,
+      dx: (Math.random() - 0.5) * 0.3,
+      dy: -0.2 - Math.random() * 0.5,
+      alpha: 0.15 + Math.random() * 0.35,
+      hue: 25 + Math.random() * 30,
+    });
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    for (const p of particles) {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = `hsla(${p.hue}, 60%, 65%, ${p.alpha})`;
+      ctx.fill();
+      p.x += p.dx;
+      p.y += p.dy;
+      p.alpha += (Math.random() - 0.5) * 0.02;
+      p.alpha = Math.max(0.05, Math.min(0.5, p.alpha));
+      if (p.y < -10) { p.y = canvas.height + 10; p.x = Math.random() * canvas.width; }
+      if (p.x < -10 || p.x > canvas.width + 10) p.x = Math.random() * canvas.width;
+    }
+    requestAnimationFrame(draw);
+  }
+  draw();
+}
+
 async function init() {
   const loading = document.getElementById('loading');
   const app = document.getElementById('app');
@@ -758,6 +829,9 @@ async function init() {
 
     // 感谢名单: 直接显示角落按钮
     showCornerBtn();
+
+    // 全局粒子系统
+    initParticleCanvas();
   } catch (e) {
     loading.innerHTML = `<div style="color:#C4A878;text-align:center;padding:24px">加载失败: ${e.message}<br><br>请运行 start.bat 后访问 http://localhost:8080</div>`;
     console.error(e);
@@ -992,6 +1066,14 @@ function initEvents() {
     currentYear = clampYear(+e.target.value);
     e.target.value = currentYear;
     showYearBubble(currentYear);
+    // 时间轴齿轮增强: 拖动时显示齿轮转动
+    const bar = e.target.closest('.timeline-bar');
+    if (bar) {
+      bar.classList.add('scrubbing');
+      bar.style.setProperty('--gear-angle', (currentYear * 30) + 'deg');
+      clearTimeout(bar._scrubTimer);
+      bar._scrubTimer = setTimeout(() => bar.classList.remove('scrubbing'), 300);
+    }
     // 成就: 时光旅者
     _visitedYears.add(currentYear);
     if (_visitedYears.size >= 5) unlockAchievement('time-traveler');
@@ -1062,6 +1144,12 @@ function initEvents() {
     renderSideCharts();
     // 高亮快捷按钮
     highlightQuickProvinceBtn(name);
+    // 迷雾探索: 点击探索新省份
+    exploreProvince(selectedProvince);
+    // 发现领地税效
+    if (selectedProvince) playDiscoverSfx();
+    // 3D 选中反馈: 高度提升 + 金色边框 (通过 renderMap 重新构建样式)
+    renderMap();
     // 成就: 初探华夏 + 纵览天下
     if (selectedProvince) {
       _visitedProvinces.add(selectedProvince);
@@ -1089,6 +1177,12 @@ function initEvents() {
       updateProvinceDetail(PROVINCE_GEO_NAMES[name] || name);
       renderSideCharts();
       highlightQuickProvinceBtn(name);
+      // 发现领地税效
+      playDiscoverSfx();
+      // 迷雾探索
+      exploreProvince(name);
+      // 3D 选中反馈
+      renderMap();
       // 成就: 初探华夏 + 纵览天下
       _visitedProvinces.add(name);
       unlockAchievement('first-province');
@@ -1213,6 +1307,23 @@ function buildRegionStyles() {
     // 判断是否为"活跃"省份（匹配当前筛选）
     const isActive = activeProvinces.includes(p);
     
+    // 迷雾探索: 未探索省份使用暗色低透明度
+    const isExplored = _exploredProvinces.has(p.name);
+    if (isActive && !isExplored && _entranceComplete) {
+      return {
+        name: PROVINCE_GEO_NAMES[p.name],
+        height: 0.4,
+        value: hVal,
+        itemStyle: {
+          color: '#2a2018',
+          opacity: 0.3,
+          borderColor: 'rgba(80,60,40,0.2)',
+          borderWidth: 0.2,
+          borderType: 'solid',
+        },
+      };
+    }
+
     // 非活跃省份用灰色，低透明度
     if (!isActive) {
       return {
@@ -1235,17 +1346,23 @@ function buildRegionStyles() {
       opacity = top5.has(p.name) ? 1 : bottom5.has(p.name) ? 0.92 : 0.15;
     }
     const bdrColor = d?.isPredicted ? '#9C27B0' : d?.confidence === '线性插补' ? '#2196F3' : d?.confidence === '估算' ? '#FF9800' : 'rgba(160, 100, 50, 0.22)';
+    // 选中省份特殊高亮: 金色边框 + 高度提升
+    const isSelected = p.name === selectedProvince;
+    const selHeight = isSelected ? 1.8 : 1;
+    const selBdrColor = isSelected ? '#FFD700' : bdrColor;
+    const selBdrWidth = isSelected ? 2.0 : (d?.isPredicted ? 1.0 : d?.confidence === '线性插补' ? 0.7 : 0.35);
 
     return {
       name: PROVINCE_GEO_NAMES[p.name],
-      height: 0.6 + (hVal / hMax) * 9,
+      height: (0.6 + (hVal / hMax) * 9) * selHeight,
       value: hVal,
       itemStyle: {
         color,
         opacity,
-        borderColor: bdrColor,
-        borderWidth: d?.isPredicted ? 1.0 : d?.confidence === '线性插补' ? 0.7 : 0.35,
+        borderColor: selBdrColor,
+        borderWidth: selBdrWidth,
         borderType: d?.isPredicted ? 'dashed' : 'solid',
+        ...(isSelected ? { shadowColor: 'rgba(255,215,0,0.5)', shadowBlur: 12 } : {}),
       },
     };
   });
@@ -1369,6 +1486,32 @@ function renderMap() {
   scheduleMapResize();
 }
 
+/* ========== 数据驱动烛火氛围 ========== */
+function getNationalTension() {
+  if (!DATA || !DATA.national) return 0.5;
+  const nat = DATA.national.find(n => n.year === currentYear);
+  if (!nat) return 0.5;
+  // 报名人数越多 + 本科上线率越低 = 压力越大
+  const examNorm = Math.max(0, Math.min(1, (nat.examCount - 900) / (1400 - 900)));
+  const rateNorm = 1 - (nat.undergraduateRate || 0.4);
+  return Math.max(0, Math.min(1, examNorm * 0.6 + rateNorm * 0.4));
+}
+
+function updateAmbience() {
+  const tension = getNationalTension();
+  // 高压力: 烛火动画加速 (duration * 0.6); 低压力: 更平缓 (duration * 1.3)
+  const speedFactor = 1.3 - tension * 0.7; // tension=0 → 1.3, tension=1 → 0.6
+  const candleA = document.querySelector('.candle-a');
+  const candleB = document.querySelector('.candle-b');
+  const candleC = document.querySelector('.candle-c');
+  if (candleA) candleA.style.animationDuration = (9.7 * speedFactor).toFixed(1) + 's';
+  if (candleB) candleB.style.animationDuration = (6.1 * speedFactor).toFixed(1) + 's';
+  if (candleC) candleC.style.animationDuration = (3.7 * speedFactor).toFixed(1) + 's';
+  // 高压力时烛火更亮，低压力时更暗
+  const glow = document.querySelector('.candle-glow');
+  if (glow) glow.style.opacity = (0.6 + tension * 0.4).toFixed(2);
+}
+
 function refreshAll() {
   document.getElementById('yearDisplay').textContent = currentYear;
   const nat = DATA.national.find(n => n.year === currentYear);
@@ -1382,7 +1525,47 @@ function refreshAll() {
   renderMap();
   updateProvinceDetail();
   renderSideCharts();
+  updateExploreCounter();
+  updateAmbience();
 }
+
+/* ========== 省份卷轴档案 ========== */
+const PROVINCE_LORE = {
+  北京: { icon: '🏯', tag: '教育高地', lore: '首都名校林立，本科上线率长期位居前列，教育资源集中。', quote: '帝都风华，文脉千年。' },
+  天津: { icon: '⛩️', tag: '直辖市', lore: '紧邻首都，教育资源优越，考生规模小而精。', quote: '津门故里，学风浓厚。' },
+  河北: { icon: '🏰', tag: '高考大省', lore: '衡水模式发源地，考生规模庞大，竞争极为激烈。', quote: '燕赵多慷慨悲歌之士。' },
+  山西: { icon: '🏔️', tag: '中部崛起', lore: '晋地学子苦读不辜，近年来本科上线率稳步提升。', quote: '表里山河，蕴秀吐芳。' },
+  内蒙古: { icon: '🐎', tag: '边疆教育', lore: '草原儿女志存高远，蒙授汉语双语教育并行。', quote: '敢勒马长嘶，敢问苍茫。' },
+  辽宁: { icon: '⚓', tag: '东北老工业', lore: '工业基地转型中，教育资源丰富，考生规模平稳。', quote: '辽沈大地，重焕生机。' },
+  吉林: { icon: '❄️', tag: '东北教育', lore: '黑土地上的求知者，高考参与率较高。', quote: '白山黑水，书声琅琅。' },
+  黑龙江: { icon: '🌲', tag: '东北教育', lore: '最北省份，考生规模受人口外流影响逐步下降。', quote: '冰城学子，志向高远。' },
+  上海: { icon: '🏙️', tag: '教育高地', lore: '新高考改革先行者，本科上线率全国领先。', quote: '海纳百川，有容乃大。' },
+  江苏: { icon: '📚', tag: '教育强省', lore: '自古文教昌盛，高考难度曾经全国最高，素有“地狱模式”之称。', quote: '江南才子甲天下。' },
+  浙江: { icon: '🌊', tag: '新高考先锋', lore: '全国首批新高考改革试点，7选3模式开创先河。', quote: '浙江精神，敢为人先。' },
+  安徽: { icon: '🖌️', tag: '中部崛起', lore: '徽派文化发源地，毛坦厂中学闻名全国。', quote: '徽骆驼精神，苦读成才。' },
+  福建: { icon: '⛵', tag: '沿海教育', lore: '海上丝绸之路起点，考生规模中等偏上。', quote: '爱拼才会赢。' },
+  江西: { icon: '🏞️', tag: '中部崛起', lore: '红色革命老区，教育资源相对有限，学子奋发图强。', quote: '赣鄱大地，红色传承。' },
+  山东: { icon: '⛰️', tag: '高考大省', lore: '孔孟之乡，重教传统深厚，考生规模全国前列。', quote: '学而不厌，诲人不倦。' },
+  河南: { icon: '🏛️', tag: '高考大省', lore: '考生人数全国第一，千军万马过独木桥的典型代表。', quote: '中原大地，英才辈出。' },
+  湖北: { icon: '🌉', tag: '教育强省', lore: '九省通衢，高校云集，黄冈密卷闻名全国。', quote: '天上九头鸟，地下湖北佬。' },
+  湖南: { icon: '🌶️', tag: '教育强省', lore: '湘人敢为人先，长郡雅礼名校辈出。', quote: '惟楚有材，于斯为盛。' },
+  广东: { icon: '🌺', tag: '人口大省', lore: '经济第一省，考生规模庞大，外来人口子女教育需求旺盛。', quote: '敢为天下先。' },
+  广西: { icon: '🌿', tag: '西部地区', lore: '少数民族自治区，教育资源待均衡，学子勤奋刻苦。', quote: '桂地多才俊。' },
+  海南: { icon: '🏖️', tag: '新兴教育', lore: '自贸港建设中，人才引进带动教育水平提升。', quote: '海角天涯，志在四方。' },
+  重庆: { icon: '🌆', tag: '直辖市', lore: '山城学子，新高考改革后教育格局重塑。', quote: '巴山蜀水，灵秀所钟。' },
+  四川: { icon: '🐼', tag: '人口大省', lore: '天府之国，考生规模全国前列，竞争激烈。', quote: '蜀道难，学子更难。' },
+  贵州: { icon: '🏔️', tag: '西部地区', lore: '脱贫攻坚主战场，教育扶贫成效显著。', quote: '山旮昇里飞出金凤凰。' },
+  云南: { icon: '🌸', tag: '西部地区', lore: '多民族聚居，教育资源逐步改善。', quote: '彩云之南，梦想起飞。' },
+  西藏: { icon: '🏔️', tag: '边疆教育', lore: '海拔最高省份，考生规模最小，教育援藏持续推进。', quote: '雪山下的求学之路。' },
+  陕西: { icon: '🏺', tag: '教育强省', lore: '古都长安，高校众多，教育底蕴深厚。', quote: '长安一片月，万户捣衣声。' },
+  甘肃: { icon: '🏜️', tag: '西部地区', lore: '丝路重镇，教育资源相对有限，学子奋发向上。', quote: '大漠孤烟，书声不缀。' },
+  青海: { icon: '🏔️', tag: '西部地区', lore: '高原省份，考生规模小，教育援建持续推进。', quote: '高原之上，仰望星空。' },
+  宁夏: { icon: '🌾', tag: '西部地区', lore: '寒上江南，考生规模小而教育投入持续增长。', quote: '宁寂之地，宁静致远。' },
+  新疆: { icon: '🕌', tag: '边疆教育', lore: '最大省份，多民族教育并行，内高班政策惠泽学子。', quote: '天山南北，书声共鸣。' },
+  台湾: { icon: '🏝️', tag: '待统一', lore: '宝岛合湾，教育体系自成一体。', quote: '一水之隔，文脉相通。' },
+  香港: { icon: '🌃', tag: '特别行政区', lore: '一国两制，教育体系与内地不同。', quote: '东方之珠，中西融汇。' },
+  澳门: { icon: '🎰', tag: '特别行政区', lore: '特区教育体系独特，考生规模极小。', quote: '濠江之畔，小而精。' },
+};
 
 function updateProvinceDetail(geoName) {
   const el = document.getElementById('provinceDetail');
@@ -1401,11 +1584,28 @@ function updateProvinceDetail(geoName) {
   const p = provinceMap.get(selectedProvince);
   const d = getYearData(p, currentYear);
   const cc = confColor(d.confidence);
+  const lore = PROVINCE_LORE[selectedProvince];
+  // 卷轴档案头部
+  const scrollHeader = lore ? `
+    <div class="province-scroll">
+      <div class="ps-icon">${lore.icon}</div>
+      <div class="ps-info">
+        <div class="ps-name-row">
+          <h3>${p.name}</h3>
+          <span class="province-tag">${lore.tag}</span>
+        </div>
+        <div class="ps-lore">${lore.lore}</div>
+        <div class="ps-quote">„${lore.quote}“</div>
+      </div>
+    </div>` : `<h3>${p.name}</h3>`;
   el.innerHTML = `
-    <h3>${p.name} <span style="font-size:0.72rem;color:var(--muted)">${currentYear}</span>${confBadge(d)}</h3>
-    <div class="tags">
-      <span class="tag">${p.region}</span>
-      <span class="tag" style="background:${cc}18;color:${cc};border:1px solid ${cc}44">${d.confidence || '官方'}</span>
+    ${scrollHeader}
+    <div class="detail-meta">
+      <span style="font-size:0.72rem;color:var(--muted)">${currentYear}</span>${confBadge(d)}
+      <div class="tags">
+        <span class="tag">${p.region}</span>
+        <span class="tag" style="background:${cc}18;color:${cc};border:1px solid ${cc}44">${d.confidence || '官方'}</span>
+      </div>
     </div>
     <div class="metric-grid">
       ${metricCard('高考报名', formatNum(d.examCount) + '万')}
@@ -1894,9 +2094,11 @@ function renderChainChart() {
 function togglePlay() {
   playing = !playing;
   const btn = document.getElementById('btnPlay');
+  const bar = document.querySelector('.timeline-bar');
   const maxYear = getYearMax();
   if (playing) {
-    btn.textContent = '⏸ 暂停';
+    btn.textContent = '⏸ 时光穿梭中…';
+    bar?.classList.add('time-traveling');
     playTimer = setInterval(() => {
       currentYear = currentYear >= maxYear ? 2014 : currentYear + 1;
       document.getElementById('yearSlider').value = currentYear;
@@ -1904,6 +2106,7 @@ function togglePlay() {
     }, 1100);
   } else {
     btn.textContent = '▶ 播放';
+    bar?.classList.remove('time-traveling');
     clearInterval(playTimer);
   }
 }

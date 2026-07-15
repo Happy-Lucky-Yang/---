@@ -559,6 +559,37 @@ body::before {
 .timeline-bar::before { top: 5px; left: 6px; }
 .timeline-bar::after { top: 5px; right: 6px; }
 
+/* 时间轴拖动增强 */
+.timeline-bar.scrubbing {
+  box-shadow: var(--kr-bevel), 0 4px 12px rgba(74,53,32,0.15), 0 0 30px rgba(200,168,78,0.25), 0 4px 12px rgba(74,53,32,0.15);
+}
+.timeline-bar.scrubbing .gear-icon {
+  opacity: 1;
+  transform: translateY(-50%) rotate(var(--gear-angle, 0deg));
+}
+.gear-icon {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 1.2rem;
+  color: var(--kr-gold);
+  opacity: 0;
+  transition: opacity 0.3s, transform 0.15s;
+  pointer-events: none;
+}
+
+/* 时光穿梭播放状态 */
+.timeline-bar.time-traveling {
+  border-color: var(--kr-gold);
+  box-shadow: var(--kr-bevel), 0 0 20px rgba(200,168,78,0.2), 0 4px 12px rgba(74,53,32,0.15);
+  animation: timeTravelPulse 2s ease-in-out infinite;
+}
+@keyframes timeTravelPulse {
+  0%, 100% { box-shadow: var(--kr-bevel), 0 0 20px rgba(200,168,78,0.15), 0 4px 12px rgba(74,53,32,0.15); }
+  50% { box-shadow: var(--kr-bevel), 0 0 35px rgba(200,168,78,0.3), 0 4px 12px rgba(74,53,32,0.15); }
+}
+
 #yearSlider {
   width: 100%; margin-bottom: 12px;
   height: 10px;
@@ -969,6 +1000,122 @@ body::before {
   to { opacity: 1; transform: scale(1); }
 }
 
+/* ========== 探索计数器 ========== */
+.explore-counter {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 6;
+  padding: 8px 14px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, rgba(245,230,200,0.92), rgba(232,213,168,0.88));
+  border: 2px solid var(--kr-outline);
+  box-shadow: var(--kr-bevel), 0 3px 8px rgba(74,53,32,0.2);
+  min-width: 110px;
+}
+.ec-label {
+  font-family: var(--font-title);
+  font-size: 0.68rem;
+  color: var(--muted);
+  letter-spacing: 0.08em;
+}
+.ec-count {
+  font-family: var(--font-title);
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--kr-gold);
+  margin: 2px 0 4px;
+}
+.ec-bar {
+  width: 100%;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(74,53,32,0.15);
+  overflow: hidden;
+}
+.ec-fill {
+  height: 100%;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--kr-gold), var(--kr-gold-light));
+  transition: width 0.6s var(--ease);
+}
+
+/* ========== 省份卷轴档案 ========== */
+.province-scroll {
+  display: flex;
+  gap: 12px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, rgba(245,230,200,0.7), rgba(232,213,168,0.5));
+  border: 1.5px solid rgba(74,53,32,0.18);
+  position: relative;
+}
+.province-scroll::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 3px;
+  border-radius: 8px 8px 0 0;
+  background: linear-gradient(90deg, var(--kr-gold), var(--kr-gold-light), var(--kr-gold));
+}
+.ps-icon {
+  font-size: 2rem;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  background: radial-gradient(circle at 40% 35%, rgba(255,215,0,0.15), rgba(107,58,42,0.08));
+  border-radius: 50%;
+  border: 1.5px solid rgba(74,53,32,0.15);
+}
+.ps-info { flex: 1; min-width: 0; }
+.ps-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.ps-name-row h3 {
+  font-family: var(--font-title);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--kr-ink);
+  margin: 0;
+}
+.province-tag {
+  font-family: var(--font-title);
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, var(--kr-gold-light), var(--kr-gold));
+  color: var(--kr-ink);
+  border: 1px solid var(--kr-outline);
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+.ps-lore {
+  font-size: 0.78rem;
+  color: var(--muted);
+  line-height: 1.5;
+  margin-bottom: 4px;
+}
+.ps-quote {
+  font-size: 0.75rem;
+  color: var(--kr-gold);
+  font-style: italic;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+}
+.detail-meta {
+  margin-bottom: 8px;
+}
+.detail-meta .tags {
+  margin-top: 4px;
+}
+
 /* 环境粒子 canvas */
 #particleCanvas {
   position: fixed; inset: 0; z-index: 0;
@@ -1136,8 +1283,8 @@ body::before {
 .breath-overlay.breath-out { opacity: 0; transition: opacity 1.4s ease-in-out; }
 
 /* ========== 烛火呼吸背景 ========== */
-.candle-glow { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
-.candle-layer { position: absolute; inset: -15%; will-change: opacity, transform; }
+.candle-glow { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; transition: opacity 1.5s ease; }
+.candle-layer { position: absolute; inset: -15%; will-change: opacity, transform; transition: animation-duration 1s ease; }
 .candle-a {
   background:
     radial-gradient(ellipse 55% 45% at 25% 35%, rgba(255,170,50,0.18), transparent),

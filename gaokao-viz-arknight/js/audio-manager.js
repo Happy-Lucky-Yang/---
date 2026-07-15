@@ -201,6 +201,19 @@ export function playClickSfx() {
   }
 }
 
+/** 发现领地税效 (无冷却，复用点击音效池但音量更高) */
+export function playDiscoverSfx() {
+  if (!_userReady) return;
+  if (_clickPool.length === 0) _preloadClicks();
+  const idx = Math.floor(Math.random() * _clickPool.length);
+  const a = _clickPool[idx];
+  if (a) {
+    a.currentTime = 0;
+    a.volume = 0.85;
+    a.play().catch(() => {});
+  }
+}
+
 /** 成就音效 (播放一遍，不影响其他音乐音量) */
 export function playAchieve() {
   if (!_userReady) return;
