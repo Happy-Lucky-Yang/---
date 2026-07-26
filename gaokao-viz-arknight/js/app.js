@@ -579,6 +579,14 @@ function startExploration() {
       app.classList.add('app-ready', 'app-unfurl');
       refreshAll();
       scheduleMapResize();
+      // 等待布局稳定后重新调整所有图表尺寸 (修复首次进入时趋势图宽度异常)
+      requestAnimationFrame(() => {
+        [trendChart, rankChart, histChart, boxChart, radarChart, compareChart, yoyChart, chainChart].forEach(c => c?.resize());
+      });
+      setTimeout(() => {
+        [trendChart, rankChart, histChart, boxChart, radarChart, compareChart, yoyChart, chainChart].forEach(c => c?.resize());
+        renderSideCharts();
+      }, 120);
       // 语录在较黑时浮现
       setTimeout(showQuoteOverlay, 300);
       setTimeout(() => {
@@ -598,6 +606,10 @@ function startExploration() {
     app.classList.add('app-ready');
     refreshAll();
     scheduleMapResize();
+    // 等待布局稳定后重新调整图表尺寸
+    requestAnimationFrame(() => {
+      [trendChart, rankChart, histChart, boxChart, radarChart, compareChart, yoyChart, chainChart].forEach(c => c?.resize());
+    });
     // 无动画直接标记进入完成
     _entranceComplete = true;
     if (pageView === 'policy') unlockAchievement('policy-expert');
